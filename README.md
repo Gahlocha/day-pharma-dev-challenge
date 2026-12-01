@@ -5,7 +5,8 @@ Aplicação estática para triagem de candidatos, com:
 - cadastro do candidato;
 - bloqueio permanente do e-mail assim que a tentativa começa;
 - aquecimento com cronômetro por pergunta;
-- avaliação técnica com cronômetro geral;
+- avaliação técnica com 30 questões e cronômetro geral de 30 minutos;
+- etapa final com 10 perguntas abertas, sem cronômetro e sem pontuação;
 - liberação de um desafio prático para download;
 - envio posterior do repositório criado pelo candidato;
 - armazenamento em Google Sheets e Google Drive;
@@ -36,7 +37,8 @@ Apps Script, após o servidor registrar nome e e-mail.
    `dist/challenge/desafio-day-pharma.zip`.
 4. Execute `npm run generate:private`.
 5. Copie temporariamente `apps-script/QuizCatalog.private.gs` para o projeto do
-   Google Apps Script e execute `installPrivateQuizCatalog()`.
+   Google Apps Script e execute `installPrivateQuizCatalog()`. Repita essa etapa
+   sempre que alterar as perguntas privadas.
 
 Todos esses arquivos estão no `.gitignore`. Para documentar outro formato no
 portfólio, use `content/questions.example.json` e
@@ -69,10 +71,11 @@ O setup cria no Drive:
 - pasta `Day Pharma - Processo Seletivo`;
 - subpastas de PDFs e JSON;
 - planilha `Day Pharma - Candidatos`;
-- abas `Questionário` e `Entregas`.
+- abas `Tentativas` e `Entregas`.
 
-O PDF individual registra nome, e-mail, horários, pontuação, cada pergunta, a
-resposta escolhida, a resposta correta e o resultado.
+O PDF individual registra nome, e-mail, horários, pontuação objetiva, cada
+pergunta técnica, a resposta escolhida, o gabarito e as 10 respostas abertas
+do perfil profissional.
 
 ## Controle de tentativa
 

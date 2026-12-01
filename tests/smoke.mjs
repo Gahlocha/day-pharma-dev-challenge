@@ -10,7 +10,8 @@ new vm.Script(backendSource, { filename: "Code.gs" });
 
 for (const id of [
   "candidate-form", "quiz-view", "question-text", "options", "complete-view",
-  "delivery-form", "challenge-download", "open-demo", "demo-result-view"
+  "delivery-form", "challenge-download", "open-demo", "demo-result-view",
+  "profile-intro-view", "start-profile"
 ]) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `Elemento obrigatório ausente: ${id}`);
 }
@@ -24,10 +25,12 @@ assert.doesNotMatch(html, /js\/questions\.js/);
 assert.doesNotMatch(appSource, /DAY_PHARMA_QUESTIONS|questions\.private\.json/);
 assert.match(appSource, /action:\s*["']start["']/);
 assert.match(appSource, /action:\s*["']resume["']/);
+assert.match(appSource, /action:\s*["']beginProfile["']/);
 assert.match(backendSource, /ANSWER_KEY_JSON/);
 assert.match(backendSource, /QUIZ_PRIVATE_JSON/);
 assert.match(backendSource, /já iniciou uma tentativa/);
 assert.match(backendSource, /Resposta correta:/);
+assert.match(backendSource, /Perfil profissional/);
 assert.ok(fs.existsSync("content/questions.example.json"));
 assert.ok(fs.existsSync("content/answers.example.json"));
 assert.ok(fs.existsSync("templates/challenge/README.md"));

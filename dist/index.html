@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Processo seletivo para desenvolvimento full-stack da Day Pharma." />
-    <meta name="theme-color" content="#083b3c" />
+    <meta name="theme-color" content="#42152a" />
     <title>Desafio Full-Stack | Day Pharma</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
@@ -12,8 +12,7 @@
   <body>
     <header class="site-header">
       <a class="brand" href="#inicio" aria-label="Day Pharma — início">
-        <span class="brand-mark" aria-hidden="true">D</span>
-        <span><strong>Day Pharma</strong><small>Desafio de desenvolvimento</small></span>
+        <img src="assets/day-pharma-logo.png" alt="Day Pharma — desde 2006" />
       </a>
       <div class="header-badge">Processo seletivo</div>
     </header>
@@ -29,13 +28,15 @@
           </p>
           <div class="metric-row" aria-label="Resumo da avaliação">
             <div><strong>5</strong><span>perguntas rápidas</span></div>
-            <div><strong>10</strong><span>questões técnicas</span></div>
+            <div><strong>30</strong><span>questões técnicas</span></div>
+            <div><strong>10</strong><span>perguntas pessoais</span></div>
             <div><strong>48h</strong><span>para o desafio prático</span></div>
           </div>
           <div class="steps">
             <article><span>01</span><div><strong>Aquecimento</strong><p>30 segundos por pergunta.</p></div></article>
-            <article><span>02</span><div><strong>Teste técnico</strong><p>20 minutos no total.</p></div></article>
-            <article><span>03</span><div><strong>Projeto prático</strong><p>Briefing e dados para download.</p></div></article>
+            <article><span>02</span><div><strong>Teste técnico</strong><p>30 questões em 30 minutos.</p></div></article>
+            <article><span>03</span><div><strong>Perfil profissional</strong><p>10 perguntas abertas, sem cronômetro.</p></div></article>
+            <article><span>04</span><div><strong>Projeto prático</strong><p>Briefing e dados para download.</p></div></article>
           </div>
         </div>
 
@@ -87,8 +88,18 @@
           <span class="success-icon">✓</span>
           <p class="eyebrow">Aquecimento concluído</p>
           <h2>Agora começa a avaliação técnica.</h2>
-          <p>Você terá 20 minutos para responder 10 questões. Pode avançar no seu ritmo; o envio ocorre automaticamente quando o tempo terminar.</p>
+          <p>Você terá 30 minutos para responder 30 questões. Pode avançar no seu ritmo; a etapa termina automaticamente quando o tempo acabar.</p>
           <button id="start-technical" class="primary-button" type="button">Iniciar teste técnico</button>
+        </div>
+      </section>
+
+      <section id="profile-intro-view" class="view centered-view" hidden>
+        <div class="panel interstitial-card">
+          <span class="success-icon">✓</span>
+          <p class="eyebrow">Avaliação técnica concluída</p>
+          <h2>Agora queremos conhecer você.</h2>
+          <p>São 10 perguntas abertas, sem cronômetro e sem respostas certas ou erradas. Responda com sinceridade e exemplos reais.</p>
+          <button id="start-profile" class="primary-button" type="button">Começar etapa final</button>
         </div>
       </section>
 
@@ -101,6 +112,7 @@
             Faça o download do briefing, desenvolva a solução e envie o link do
             seu repositório em até 48 horas. A estimativa é de 4 a 6 horas de trabalho.
           </p>
+          <p class="delivery-reminder"><strong>Como entregar:</strong> volte a este mesmo link do teste e clique em <strong>“Enviar projeto concluído”</strong>. Informe o link do repositório e, se houver, o link do sistema publicado.</p>
           <a id="challenge-download" class="primary-button button-link" href="#">Baixar desafio prático</a>
           <button id="go-delivery" class="secondary-button" type="button">Enviar projeto concluído</button>
           <p id="submission-note" class="submission-note"></p>
@@ -112,7 +124,7 @@
           <button id="back-home" class="back-button" type="button">Voltar ao início</button>
           <p class="eyebrow">Entrega do desafio</p>
           <h2>Envie o projeto que você construiu.</h2>
-          <p>Confirme que o README possui as instruções necessárias para executar sua aplicação.</p>
+          <p>Use o mesmo e-mail da avaliação. Informe o link do repositório e, se houver, o link do sistema publicado. Confirme também que o README explica como executar a aplicação.</p>
           <form id="delivery-form" novalidate>
             <div class="two-columns">
               <label>Nome completo<input name="name" autocomplete="name" required maxlength="100" /></label>
@@ -156,7 +168,7 @@
     </main>
 
     <footer>
-      <p><strong>Day Pharma</strong> · Processo seletivo de desenvolvimento</p>
+      <div class="footer-brand"><img src="assets/day-pharma-logo.png" alt="Day Pharma" /><span>Processo seletivo de desenvolvimento</span></div>
       <p>Seus dados serão usados somente para avaliação desta candidatura.</p>
     </footer>
 

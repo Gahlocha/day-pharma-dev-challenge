@@ -8,6 +8,7 @@
   let timerDeadline = null;
   let currentQuestion = null;
   let selectedOptionId = null;
+  let writtenAnswer = "";
   let officialAttempt = readJson(attemptStorageKey);
   let demoState = null;
 
@@ -15,6 +16,7 @@
     start: document.querySelector("#start-view"),
     quiz: document.querySelector("#quiz-view"),
     interstitial: document.querySelector("#interstitial-view"),
+    profileIntro: document.querySelector("#profile-intro-view"),
     complete: document.querySelector("#complete-view"),
     delivery: document.querySelector("#delivery-view"),
     deliverySuccess: document.querySelector("#delivery-success-view"),
@@ -132,6 +134,11 @@
       showView("interstitial");
       return;
     }
+    if (response.status === "PROFILE_READY") {
+      stopTimer();
+      showView("profileIntro");
+      return;
+    }
     if (response.status === "COMPLETED") {
       stopTimer();
       showCompletion(response);
@@ -145,14 +152,16 @@
     showView("quiz");
     currentQuestion = payload;
     selectedOptionId = null;
+    writtenAnswer = "";
     const rapid = payload.phase === "rapid";
+    const profile = payload.phase === "profile";
 
-    document.querySelector("#phase-label").textContent = payload.phaseLabel || (rapid ? "Aquecimento" : "Avaliação técnica");
-    document.querySelector("#phase-title").textContent = payload.phaseTitle || (rapid ? "Jogo rápido" : "Conhecimentos full-stack");
+    document.querySelector("#phase-label").textContent = payload.phaseLabel || (profile ? "Perfil profissional" : rapid ? "Aquecimento" : "Avaliação técnica");
+    document.querySelector("#phase-title").textContent = payload.phaseTitle || (profile ? "Conte um pouco sobre você" : rapid ? "Jogo rápido" : "Conhecimentos full-stack");
     document.querySelector("#question-position").textContent = `Pergunta ${payload.index + 1} de ${payload.total}`;
     document.querySelector("#progress-bar").style.width = `${((payload.index + 1) / payload.total) * 100}%`;
     document.querySelector("#question-text").textContent = payload.question.prompt;
-    document.querySelector("#answer-hint").textContent = "Escolha uma alternativa";
+    document.querySelector("#answer-hint").textContent = profile ? "Resposta aberta · sem cronômetro" : "Escolha uma alternativa";
 
     const codeBlock = document.querySelector("#code-block");
     if (payload.question.code) {
@@ -165,22 +174,40 @@
 
     const optionsElement = document.querySelector("#options");
     optionsElement.replaceChildren();
-    payload.question.options.forEach((option, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "option-button";
-      button.setAttribute("role", "radio");
-      button.setAttribute("aria-checked", "false");
-      button.innerHTML = `<span class="option-key">${String.fromCharCode(65 + index)}</span><span></span>`;
-      button.lastElementChild.textContent = option.text;
-      button.addEventListener("click", () => selectAnswer(option.id));
-      optionsElement.appendChild(button);
-    });
+    if (profile) {
+      const textarea = document.createElement("textarea");
+      textarea.className = "profile-answer";
+      textarea.maxLength = 3000;
+      textarea.rows = 7;
+      textarea.placeholder = "Escreva sua resposta com exemplos e contexto…";
+      textarea.setAttribute("aria-label", "Sua resposta");
+      textarea.addEventListener("input", () => {
+        writtenAnswer = textarea.value;
+        nextButton.disabled = writtenAnswer.trim().length < 10;
+      });
+      optionsElement.appendChild(textarea);
+      window.setTimeout(() => textarea.focus(), 0);
+    } else {
+      payload.question.options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "option-button";
+        button.setAttribute("role", "radio");
+        button.setAttribute("aria-checked", "false");
+        button.innerHTML = `<span class="option-key">${String.fromCharCode(65 + index)}</span><span></span>`;
+        button.lastElementChild.textContent = option.text;
+        button.addEventListener("click", () => selectAnswer(option.id));
+        optionsElement.appendChild(button);
+      });
+    }
 
     nextButton.disabled = true;
-    nextButton.textContent = payload.index === payload.total - 1 ? "Concluir etapa" : "Próxima pergunta";
-    timerDeadline = Date.now() + Math.max(0, payload.remainingSeconds || 0) * 1000;
-    startTimer();
+    nextButton.textContent = payload.index === payload.total - 1 ? (profile ? "Concluir avaliação" : "Concluir etapa") : "Próxima pergunta";
+    timerElement.hidden = profile || payload.timed === false;
+    if (!timerElement.hidden) {
+      timerDeadline = Date.now() + Math.max(0, payload.remainingSeconds || 0) * 1000;
+      startTimer();
+    }
   }
 
   function selectAnswer(optionId) {
@@ -212,7 +239,9 @@
     try {
       const response = await apiRequest({
         action: "answer", token: officialAttempt.token,
-        questionId: currentQuestion.question.id, optionId: selectedOptionId || ""
+        questionId: currentQuestion.question.id,
+        optionId: selectedOptionId || "",
+        textAnswer: currentQuestion.phase === "profile" ? writtenAnswer.trim() : ""
       });
       handleOfficialResponse(response);
     } catch (error) {
@@ -247,6 +276,19 @@
       handleOfficialResponse(response);
     } catch (error) {
       document.querySelector("#start-technical").textContent = error.message;
+    }
+  });
+
+  document.querySelector("#start-profile").addEventListener("click", async () => {
+    const button = document.querySelector("#start-profile");
+    try {
+      button.disabled = true;
+      const response = await apiRequest({ action: "beginProfile", token: officialAttempt.token });
+      handleOfficialResponse(response);
+    } catch (error) {
+      button.textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 

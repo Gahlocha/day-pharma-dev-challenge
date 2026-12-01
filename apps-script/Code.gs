@@ -67,6 +67,7 @@ function dispatch_(params) {
   if (action === "resume") return resumeAttempt_(params.token);
   if (action === "answer") return saveAnswer_(params);
   if (action === "beginTechnical") return beginTechnical_(params.token);
+  if (action === "beginProfile") return beginProfile_(params.token);
   if (action === "challenge") return downloadChallenge_(params.token);
   if (action === "submitChallenge") return saveChallengeSubmission_(params);
   throw new Error("Ação inválida.");
@@ -87,7 +88,8 @@ function startAttempt_(params) {
   const quiz = privateQuiz_();
   const rapidOrder = shuffle_(quiz.questions.filter(function (question) { return question.phase === "rapid"; }).map(function (question) { return question.id; }));
   const technicalOrder = shuffle_(quiz.questions.filter(function (question) { return question.phase === "technical"; }).map(function (question) { return question.id; }));
-  if (!rapidOrder.length || !technicalOrder.length) throw new Error("A prova privada ainda não foi configurada corretamente.");
+  const profileQuestions = quiz.questions.filter(function (question) { return question.phase === "profile"; });
+  if (!rapidOrder.length || !technicalOrder.length || !profileQuestions.length) throw new Error("A prova privada ainda não foi configurada corretamente.");
 
   const now = new Date();
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
@@ -116,14 +118,15 @@ function saveAnswer_(params) {
   if (before.status !== "QUESTION") return before;
   if (before.question.id !== params.questionId) return before;
 
+  const isProfile = before.phase === "profile";
   const optionId = clean_(params.optionId, 40);
-  if (optionId && !before.question.options.some(function (option) { return option.id === optionId; })) {
-    throw new Error("Alternativa inválida.");
-  }
+  const textAnswer = clean_(params.textAnswer, 3000);
+  if (isProfile && textAnswer.length < 10) throw new Error("Escreva uma resposta um pouco mais completa.");
+  if (!isProfile && optionId && !before.question.options.some(function (option) { return option.id === optionId; })) throw new Error("Alternativa inválida.");
 
   const row = sheet.getRange(rowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
   const answers = parseJson_(row[ATTEMPT_COLUMNS.ANSWERS - 1], {});
-  answers[before.question.id] = optionId || null;
+  answers[before.question.id] = isProfile ? textAnswer : (optionId || null);
   row[ATTEMPT_COLUMNS.ANSWERS - 1] = JSON.stringify(answers);
   row[ATTEMPT_COLUMNS.INDEX - 1] = Number(row[ATTEMPT_COLUMNS.INDEX - 1]) + 1;
   row[ATTEMPT_COLUMNS.QUESTION_STARTED - 1] = new Date();
@@ -133,6 +136,10 @@ function saveAnswer_(params) {
     if (row[ATTEMPT_COLUMNS.PHASE - 1] === "rapid") {
       row[ATTEMPT_COLUMNS.PHASE - 1] = "ready_technical";
       row[ATTEMPT_COLUMNS.STATUS - 1] = "PHASE_COMPLETE";
+      row[ATTEMPT_COLUMNS.INDEX - 1] = 0;
+    } else if (row[ATTEMPT_COLUMNS.PHASE - 1] === "technical") {
+      row[ATTEMPT_COLUMNS.PHASE - 1] = "ready_profile";
+      row[ATTEMPT_COLUMNS.STATUS - 1] = "PROFILE_READY";
       row[ATTEMPT_COLUMNS.INDEX - 1] = 0;
     } else {
       sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
@@ -156,10 +163,23 @@ function beginTechnical_(token) {
   row[ATTEMPT_COLUMNS.STATUS - 1] = "IN_PROGRESS";
   row[ATTEMPT_COLUMNS.INDEX - 1] = 0;
   row[ATTEMPT_COLUMNS.TECH_STARTED - 1] = now;
-  row[ATTEMPT_COLUMNS.TECH_DEADLINE - 1] = new Date(now.getTime() + Number(quiz.settings.technicalSecondsTotal || 1200) * 1000);
+  row[ATTEMPT_COLUMNS.TECH_DEADLINE - 1] = new Date(now.getTime() + Number(quiz.settings.technicalSecondsTotal || 1800) * 1000);
   row[ATTEMPT_COLUMNS.QUESTION_STARTED - 1] = now;
   sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
   return currentResponse_(sheet, rowIndex, quiz);
+}
+
+function beginProfile_(token) {
+  const sheet = attemptsSheet_();
+  const rowIndex = requireAttemptRow_(sheet, token);
+  const row = sheet.getRange(rowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
+  if (row[ATTEMPT_COLUMNS.PHASE - 1] !== "ready_profile") return currentResponse_(sheet, rowIndex, privateQuiz_());
+  row[ATTEMPT_COLUMNS.PHASE - 1] = "profile";
+  row[ATTEMPT_COLUMNS.STATUS - 1] = "IN_PROGRESS";
+  row[ATTEMPT_COLUMNS.INDEX - 1] = 0;
+  row[ATTEMPT_COLUMNS.QUESTION_STARTED - 1] = new Date();
+  sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
+  return currentResponse_(sheet, rowIndex, privateQuiz_());
 }
 
 function currentResponse_(sheet, rowIndex, quiz) {
@@ -167,10 +187,11 @@ function currentResponse_(sheet, rowIndex, quiz) {
   const phase = row[ATTEMPT_COLUMNS.PHASE - 1];
   if (phase === "completed") return completedResponse_(row);
   if (phase === "ready_technical") return { ok: true, status: "PHASE_COMPLETE" };
+  if (phase === "ready_profile") return { ok: true, status: "PROFILE_READY" };
 
   if (phase === "technical") {
     const deadline = new Date(row[ATTEMPT_COLUMNS.TECH_DEADLINE - 1]);
-    if (Date.now() >= deadline.getTime()) return finalizeAttempt_(sheet, rowIndex, quiz);
+    if (Date.now() >= deadline.getTime()) return completeTechnicalPhase_(sheet, rowIndex, row);
   }
 
   if (phase === "rapid") {
@@ -183,19 +204,32 @@ function currentResponse_(sheet, rowIndex, quiz) {
   const question = questionById_(quiz, order[index]);
   const remainingSeconds = phase === "rapid"
     ? Math.max(0, Number(quiz.settings.rapidSecondsPerQuestion || 30) - Math.floor((Date.now() - new Date(row[ATTEMPT_COLUMNS.QUESTION_STARTED - 1]).getTime()) / 1000))
-    : Math.max(0, Math.ceil((new Date(row[ATTEMPT_COLUMNS.TECH_DEADLINE - 1]).getTime() - Date.now()) / 1000));
+    : phase === "technical" ? Math.max(0, Math.ceil((new Date(row[ATTEMPT_COLUMNS.TECH_DEADLINE - 1]).getTime() - Date.now()) / 1000)) : null;
 
   return {
     ok: true,
     status: "QUESTION",
     phase: phase,
-    phaseLabel: phase === "rapid" ? "Aquecimento" : "Avaliação técnica",
-    phaseTitle: phase === "rapid" ? "Jogo rápido" : "Conhecimentos full-stack",
+    phaseLabel: phase === "rapid" ? "Aquecimento" : phase === "profile" ? "Perfil profissional" : "Avaliação técnica",
+    phaseTitle: phase === "rapid" ? "Jogo rápido" : phase === "profile" ? "Conte um pouco sobre você" : "Conhecimentos full-stack",
     index: index,
     total: order.length,
+    timed: phase !== "profile",
     remainingSeconds: remainingSeconds,
     question: publicQuestion_(question)
   };
+}
+
+function completeTechnicalPhase_(sheet, rowIndex, row) {
+  const order = parseJson_(row[ATTEMPT_COLUMNS.TECH_ORDER - 1], []);
+  const answers = parseJson_(row[ATTEMPT_COLUMNS.ANSWERS - 1], {});
+  order.forEach(function (id) { if (!(id in answers)) answers[id] = null; });
+  row[ATTEMPT_COLUMNS.ANSWERS - 1] = JSON.stringify(answers);
+  row[ATTEMPT_COLUMNS.PHASE - 1] = "ready_profile";
+  row[ATTEMPT_COLUMNS.STATUS - 1] = "PROFILE_READY";
+  row[ATTEMPT_COLUMNS.INDEX - 1] = 0;
+  sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
+  return { ok: true, status: "PROFILE_READY" };
 }
 
 function expireRapidQuestions_(sheet, rowIndex, row, quiz) {
@@ -229,9 +263,10 @@ function finalizeAttempt_(sheet, rowIndex, quiz) {
   const row = sheet.getRange(rowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
   const answers = parseJson_(row[ATTEMPT_COLUMNS.ANSWERS - 1], {});
   const allIds = parseJson_(row[ATTEMPT_COLUMNS.RAPID_ORDER - 1], []).concat(parseJson_(row[ATTEMPT_COLUMNS.TECH_ORDER - 1], []));
+  const profileIds = quiz.questions.filter(function (question) { return question.phase === "profile"; }).map(function (question) { return question.id; });
   const score = allIds.reduce(function (total, id) { return total + (answers[id] === answerKey[id] ? 1 : 0); }, 0);
   const finishedAt = new Date();
-  const pdfUrl = createAssessmentPdf_(row, quiz, answerKey, answers, allIds, score, finishedAt);
+  const pdfUrl = createAssessmentPdf_(row, quiz, answerKey, answers, allIds, profileIds, score, finishedAt);
 
   row[ATTEMPT_COLUMNS.STATUS - 1] = "COMPLETED";
   row[ATTEMPT_COLUMNS.PHASE - 1] = "completed";
@@ -239,7 +274,7 @@ function finalizeAttempt_(sheet, rowIndex, quiz) {
   row[ATTEMPT_COLUMNS.SCORE - 1] = score;
   row[ATTEMPT_COLUMNS.PDF_URL - 1] = pdfUrl;
   sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
-  createJsonFile_({ token: row[1], name: row[2], email: row[3], answers: answers, score: score, total: allIds.length }, "resultado-" + safeName_(row[2]) + ".json");
+  createJsonFile_({ token: row[1], name: row[2], email: row[3], answers: answers, score: score, total: allIds.length, profileQuestionIds: profileIds }, "resultado-" + safeName_(row[2]) + ".json");
   return completedResponse_(row);
 }
 
@@ -266,16 +301,24 @@ function saveChallengeSubmission_(params) {
   const email = normalizeEmail_(params.email);
   const name = clean_(params.name, 100);
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("E-mail inválido.");
+  const attempts = attemptsSheet_();
+  const token = clean_(params.token, 100);
+  let attemptRowIndex = token ? findRow_(attempts, ATTEMPT_COLUMNS.TOKEN, token) : 0;
+  if (!attemptRowIndex) attemptRowIndex = findRow_(attempts, ATTEMPT_COLUMNS.EMAIL, email);
+  if (!attemptRowIndex) throw new Error("Não encontramos uma avaliação vinculada a este e-mail.");
+  const attempt = attempts.getRange(attemptRowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
+  if (normalizeEmail_(attempt[ATTEMPT_COLUMNS.EMAIL - 1]) !== email) throw new Error("Use o mesmo e-mail informado na avaliação.");
+  if (attempt[ATTEMPT_COLUMNS.STATUS - 1] !== "COMPLETED") throw new Error("Conclua todas as etapas da avaliação antes de enviar o projeto.");
   const sheet = spreadsheet_().getSheetByName("Entregas");
   sheet.appendRow([
-    new Date(), clean_(params.token, 100), name, email,
+    new Date(), attempt[ATTEMPT_COLUMNS.TOKEN - 1], name, email,
     clean_(params.repositoryUrl, 300), clean_(params.liveUrl, 300),
     clean_(params.timeSpent, 80), clean_(params.technologies, 180), clean_(params.notes, 1500)
   ]);
   return { ok: true, status: "DELIVERED" };
 }
 
-function createAssessmentPdf_(row, quiz, answerKey, answers, order, score, receivedAt) {
+function createAssessmentPdf_(row, quiz, answerKey, answers, order, profileOrder, score, receivedAt) {
   const name = row[ATTEMPT_COLUMNS.NAME - 1];
   const email = row[ATTEMPT_COLUMNS.EMAIL - 1];
   const doc = DocumentApp.create("Avaliação - " + name);
@@ -302,6 +345,15 @@ function createAssessmentPdf_(row, quiz, answerKey, answers, order, score, recei
     body.appendParagraph("Resultado: " + (selectedId === correctId ? "CORRETA" : "INCORRETA"));
   });
 
+  body.appendHorizontalRule();
+  body.appendParagraph("Perfil profissional").setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph("Perguntas abertas, sem pontuação.");
+  profileOrder.forEach(function (id, index) {
+    const question = questionById_(quiz, id);
+    body.appendParagraph((index + 1) + ". " + question.prompt).setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    body.appendParagraph("Resposta do candidato: " + (answers[id] || "Sem resposta"));
+  });
+
   doc.saveAndClose();
   const blob = DriveApp.getFileById(doc.getId()).getAs(MimeType.PDF).setName("avaliacao-" + safeName_(name) + ".pdf");
   const pdfFile = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("PDF_FOLDER_ID")).createFile(blob);
@@ -320,7 +372,8 @@ function publicQuestion_(question) {
     id: question.id,
     prompt: question.prompt,
     code: question.code || "",
-    options: question.options.map(function (option) { return { id: option.id, text: option.text }; })
+    type: question.type || "multiple_choice",
+    options: (question.options || []).map(function (option) { return { id: option.id, text: option.text }; })
   };
 }
 
@@ -331,7 +384,9 @@ function questionById_(quiz, id) {
 }
 
 function orderForRow_(row) {
-  return parseJson_(row[(row[ATTEMPT_COLUMNS.PHASE - 1] === "rapid" ? ATTEMPT_COLUMNS.RAPID_ORDER : ATTEMPT_COLUMNS.TECH_ORDER) - 1], []);
+  const phase = row[ATTEMPT_COLUMNS.PHASE - 1];
+  if (phase === "profile") return privateQuiz_().questions.filter(function (question) { return question.phase === "profile"; }).map(function (question) { return question.id; });
+  return parseJson_(row[(phase === "rapid" ? ATTEMPT_COLUMNS.RAPID_ORDER : ATTEMPT_COLUMNS.TECH_ORDER) - 1], []);
 }
 
 function attemptsSheet_() { return spreadsheet_().getSheetByName("Tentativas"); }
