@@ -94,7 +94,7 @@ function startAttempt_(params) {
   const now = new Date();
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
   sheet.appendRow([
-    now, token, name, email, profile, "IN_PROGRESS", "rapid", 0,
+    now, token, cell_(name), cell_(email), cell_(profile), "IN_PROGRESS", "rapid", 0,
     JSON.stringify(rapidOrder), JSON.stringify(technicalOrder), "{}", now,
     "", "", now, "", "", rapidOrder.length + technicalOrder.length, ""
   ]);
@@ -311,9 +311,9 @@ function saveChallengeSubmission_(params) {
   if (attempt[ATTEMPT_COLUMNS.STATUS - 1] !== "COMPLETED") throw new Error("Conclua todas as etapas da avaliação antes de enviar o projeto.");
   const sheet = spreadsheet_().getSheetByName("Entregas");
   sheet.appendRow([
-    new Date(), attempt[ATTEMPT_COLUMNS.TOKEN - 1], name, email,
-    clean_(params.repositoryUrl, 300), clean_(params.liveUrl, 300),
-    clean_(params.timeSpent, 80), clean_(params.technologies, 180), clean_(params.notes, 1500)
+    new Date(), attempt[ATTEMPT_COLUMNS.TOKEN - 1], cell_(name), cell_(email),
+    cell_(clean_(params.repositoryUrl, 300)), cell_(clean_(params.liveUrl, 300)),
+    cell_(clean_(params.timeSpent, 80)), cell_(clean_(params.technologies, 180)), cell_(clean_(params.notes, 1500))
   ]);
   return { ok: true, status: "DELIVERED" };
 }
@@ -362,7 +362,15 @@ function createAssessmentPdf_(row, quiz, answerKey, answers, order, profileOrder
 }
 
 function privateQuiz_() {
-  const quiz = parseJson_(PropertiesService.getScriptProperties().getProperty("QUIZ_PRIVATE_JSON"), null);
+  // A prova fica dividida em partes (o PropertiesService aceita no máximo 9 KB por valor).
+  const props = PropertiesService.getScriptProperties();
+  const parts = Number(props.getProperty("QUIZ_PRIVATE_PARTS") || 0);
+  let raw = props.getProperty("QUIZ_PRIVATE_JSON");
+  if (parts > 0) {
+    raw = "";
+    for (let index = 0; index < parts; index += 1) raw += props.getProperty("QUIZ_PRIVATE_JSON_" + index) || "";
+  }
+  const quiz = parseJson_(raw, null);
   if (!quiz || !quiz.questions || !quiz.questions.length) throw new Error("Prova privada ainda não instalada.");
   return quiz;
 }
@@ -424,6 +432,8 @@ function parseJson_(value, fallback) {
 }
 
 function clean_(value, maxLength) { return String(value || "").trim().slice(0, maxLength); }
+// Texto digitado pelo candidato que comece com = + - @ viraria fórmula na planilha.
+function cell_(value) { const text = String(value || ""); return /^[=+\-@\t\r]/.test(text) ? "'" + text : text; }
 function normalizeEmail_(value) { return clean_(value, 160).toLowerCase(); }
 function safeName_(value) {
   return String(value || "candidato").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
