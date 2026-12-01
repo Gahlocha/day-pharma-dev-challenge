@@ -1,0 +1,10 @@
+{
+  "name": "day-pharma-dev-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "generate:private": "node scripts/generate-private.mjs",
+    "test": "node --check dist/js/app.js && node tests/smoke.mjs"
+  }
+}
+

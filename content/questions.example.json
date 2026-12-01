@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "title": "Exemplo de prova reutilizável",
+  "settings": {
+    "rapidSecondsPerQuestion": 20,
+    "technicalSecondsTotal": 600
+  },
+  "questions": [
+    {
+      "id": "example_http",
+      "phase": "rapid",
+      "prompt": "Pergunta pública de exemplo: qual método HTTP costuma consultar dados?",
+      "options": [
+        { "id": "a", "text": "GET" },
+        { "id": "b", "text": "DELETE" }
+      ]
+    },
+    {
+      "id": "example_code",
+      "phase": "technical",
+      "prompt": "Pergunta pública de exemplo: o que este código retorna?",
+      "code": "const total = 2 + 2;",
+      "options": [
+        { "id": "a", "text": "4" },
+        { "id": "b", "text": "22" }
+      ]
+    }
+  ]
+}

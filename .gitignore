@@ -1,0 +1,10 @@
+apps-script/QuizCatalog.private.gs
+content/questions.private.json
+content/answers.private.json
+challenge-package/
+dist/challenge/desafio-day-pharma.zip
+.DS_Store
+Thumbs.db
+.playwright-cli/
+output/
+
