@@ -14,6 +14,7 @@
 
   const views = {
     start: document.querySelector("#start-view"),
+    challengeAccess: document.querySelector("#challenge-access-view"),
     quiz: document.querySelector("#quiz-view"),
     interstitial: document.querySelector("#interstitial-view"),
     profileIntro: document.querySelector("#profile-intro-view"),
@@ -24,6 +25,7 @@
   };
 
   const candidateForm = document.querySelector("#candidate-form");
+  const challengeAccessForm = document.querySelector("#challenge-access-form");
   const deliveryForm = document.querySelector("#delivery-form");
   const nextButton = document.querySelector("#next-question");
   const timerElement = document.querySelector("#timer");
@@ -77,6 +79,19 @@
     });
   }
 
+  function downloadChallengeFile(response) {
+    const bytes = Uint8Array.from(atob(response.base64), (character) => character.charCodeAt(0));
+    const fileName = response.fileName || "teste-pratico-day-pharma.rar";
+    const mimeType = fileName.toLowerCase().endsWith(".rar")
+      ? "application/vnd.rar"
+      : fileName.toLowerCase().endsWith(".zip") ? "application/zip" : "application/octet-stream";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+  }
+
   candidateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const errorElement = document.querySelector("#form-error");
@@ -112,6 +127,36 @@
   document.querySelector("#open-demo").addEventListener("click", () => {
     demoState = { index: 0, answers: {}, startedAt: Date.now() };
     renderDemoQuestion();
+  });
+
+  document.querySelector("#open-challenge-access").addEventListener("click", () => {
+    showView("challengeAccess");
+    history.replaceState(null, "", "#teste-pratico");
+  });
+
+  document.querySelector("#back-from-challenge").addEventListener("click", () => {
+    showView("start");
+    history.replaceState(null, "", location.pathname);
+  });
+
+  challengeAccessForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const errorElement = document.querySelector("#challenge-access-error");
+    errorElement.textContent = "";
+    if (!validForm(challengeAccessForm)) return;
+    const button = challengeAccessForm.querySelector("button[type=submit]");
+    const values = Object.fromEntries(new FormData(challengeAccessForm).entries());
+    button.disabled = true;
+    button.textContent = "Validando e preparando download…";
+    try {
+      const response = await apiRequest({ action: "challengeByEmail", email: values.email.trim() });
+      downloadChallengeFile(response);
+    } catch (error) {
+      errorElement.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Validar e baixar teste prático";
+    }
   });
 
   function renderDemoQuestion() {
@@ -304,12 +349,7 @@
     button.textContent = "Preparando download…";
     try {
       const response = await apiRequest({ action: "challenge", token: officialAttempt.token });
-      const bytes = Uint8Array.from(atob(response.base64), (character) => character.charCodeAt(0));
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
-      link.download = response.fileName || "desafio-day-pharma.zip";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+      downloadChallengeFile(response);
     } catch (error) {
       document.querySelector("#submission-note").textContent = error.message;
     } finally {
@@ -403,6 +443,7 @@
 
   async function initialize() {
     if (location.hash === "#entrega") { openDelivery(); return; }
+    if (location.hash === "#teste-pratico") { showView("challengeAccess"); return; }
     if (officialAttempt?.token && await resumeOfficialAttempt()) return;
     showView("start");
   }

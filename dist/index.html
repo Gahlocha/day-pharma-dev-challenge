@@ -56,9 +56,24 @@
             </label>
             <input class="trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <button class="primary-button" type="submit">Começar avaliação</button>
+            <button class="secondary-button" id="open-challenge-access" type="button">Acessar teste prático</button>
             <button class="secondary-button" id="open-demo" type="button">Ver demonstração do projeto</button>
             <button class="text-button" id="open-delivery" type="button">Já concluí e quero enviar meu projeto</button>
             <p id="form-error" class="form-error" role="alert"></p>
+          </form>
+        </div>
+      </section>
+
+      <section id="challenge-access-view" class="view centered-view" hidden>
+        <div class="panel delivery-card">
+          <button id="back-from-challenge" class="back-button" type="button">Voltar ao início</button>
+          <p class="eyebrow">Teste prático</p>
+          <h2>Acesse o arquivo do desafio.</h2>
+          <p>Informe o mesmo e-mail usado no questionário. O download será liberado se todas as etapas já tiverem sido concluídas.</p>
+          <form id="challenge-access-form" novalidate>
+            <label>E-mail usado no questionário<input name="email" type="email" autocomplete="email" required maxlength="160" /></label>
+            <button class="primary-button" type="submit">Validar e baixar teste prático</button>
+            <p id="challenge-access-error" class="form-error" role="alert"></p>
           </form>
         </div>
       </section>

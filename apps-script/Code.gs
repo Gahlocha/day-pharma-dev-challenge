@@ -69,6 +69,7 @@ function dispatch_(params) {
   if (action === "beginTechnical") return beginTechnical_(params.token);
   if (action === "beginProfile") return beginProfile_(params.token);
   if (action === "challenge") return downloadChallenge_(params.token);
+  if (action === "challengeByEmail") return downloadChallengeByEmail_(params.email);
   if (action === "submitChallenge") return saveChallengeSubmission_(params);
   throw new Error("Ação inválida.");
 }
@@ -291,6 +292,23 @@ function downloadChallenge_(token) {
   const rowIndex = requireAttemptRow_(sheet, token);
   const row = sheet.getRange(rowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
   if (row[ATTEMPT_COLUMNS.STATUS - 1] !== "COMPLETED") throw new Error("Conclua a avaliação antes de baixar o desafio.");
+  return challengeFileResponse_();
+}
+
+function downloadChallengeByEmail_(value) {
+  const email = normalizeEmail_(value);
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Informe um e-mail válido.");
+  const sheet = attemptsSheet_();
+  const rowIndex = findRow_(sheet, ATTEMPT_COLUMNS.EMAIL, email);
+  if (!rowIndex) throw new Error("Não encontramos um questionário preenchido com este e-mail.");
+  const row = sheet.getRange(rowIndex, 1, 1, ATTEMPT_COLUMNS.PDF_URL).getValues()[0];
+  if (row[ATTEMPT_COLUMNS.STATUS - 1] !== "COMPLETED") {
+    throw new Error("Este questionário ainda não foi concluído.");
+  }
+  return challengeFileResponse_();
+}
+
+function challengeFileResponse_() {
   const fileId = PropertiesService.getScriptProperties().getProperty("CHALLENGE_FILE_ID");
   if (!fileId) throw new Error("Arquivo do desafio ainda não configurado.");
   const file = DriveApp.getFileById(fileId);

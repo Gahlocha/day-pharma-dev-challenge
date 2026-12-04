@@ -8,6 +8,7 @@ Aplicação estática para triagem de candidatos, com:
 - avaliação técnica com 30 questões e cronômetro geral de 30 minutos;
 - etapa final com 10 perguntas abertas, sem cronômetro e sem pontuação;
 - liberação de um desafio prático para download;
+- acesso posterior ao desafio pelo e-mail de quem concluiu o questionário;
 - envio posterior do repositório criado pelo candidato;
 - armazenamento em Google Sheets e Google Drive;
 - geração de PDF individual com respostas e gabarito pelo Google Apps Script;
@@ -84,6 +85,11 @@ Qualquer registro existente — em andamento, abandonado ou concluído — imped
 uma nova tentativa com o mesmo e-mail. Atualizar ou fechar o navegador não
 libera outro acesso; o token local apenas permite continuar a tentativa já
 registrada.
+
+Depois de concluir todas as etapas, o candidato também pode usar **Acessar
+teste prático** na página inicial. O backend confere o e-mail na aba
+`Tentativas`, exige o status `COMPLETED` e só então entrega o arquivo definido
+em `CHALLENGE_FILE_ID` (ZIP, RAR ou outro formato configurado no Drive).
 
 ## Publicar no GitHub Pages
 
